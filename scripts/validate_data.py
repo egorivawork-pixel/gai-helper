@@ -79,7 +79,7 @@ if detail:
         for fabula in part.get("fabulas", []):
             fabula_ids.append(fabula.get("id"))
             field_ids = {field.get("id") for field in fabula.get("fields", [])}
-            tokens = set(re.findall(r"\\{\\{([^}]+)\\}\\}", fabula.get("template", "")))
+            tokens = set(re.findall(r"\{\{([^}]+)\}\}", fabula.get("template", "")))
             missing_fields = tokens - field_ids
             if missing_fields:
                 errors.append(f"fabula {fabula.get('id')}: template fields not defined: {sorted(missing_fields)}")
