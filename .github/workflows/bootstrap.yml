@@ -54,7 +54,14 @@ jobs:
                   shutil.copy2(item, target)
 
           shutil.rmtree(root / ".bootstrap")
-          (root / ".github" / "workflows" / "bootstrap.yml").unlink(missing_ok=True)
+          workflows = root / ".github" / "workflows"
+          for name in ("bootstrap.yml", "pages.yml"):
+              (workflows / name).unlink(missing_ok=True)
+          if workflows.exists() and not any(workflows.iterdir()):
+              workflows.rmdir()
+          github_dir = root / ".github"
+          if github_dir.exists() and not any(github_dir.iterdir()):
+              github_dir.rmdir()
           print("Project extracted")
           PY
 
