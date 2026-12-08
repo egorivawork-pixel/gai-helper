@@ -83,6 +83,11 @@ if detail:
             missing_fields = tokens - field_ids
             if missing_fields:
                 errors.append(f"fabula {fabula.get('id')}: template fields not defined: {sorted(missing_fields)}")
+            for norm in fabula.get("legalBasis", []):
+                if not norm.get("reference") or not norm.get("description"):
+                    errors.append(f"fabula {fabula.get('id')}: incomplete legal basis entry")
+                if not str(norm.get("url", "")).startswith("https://"):
+                    errors.append(f"fabula {fabula.get('id')}: invalid legal basis URL")
     if len(fabula_ids) != len(set(fabula_ids)):
         errors.append("data/koap/12-7.json: duplicate fabula id")
     for source in article.get("sources", []):
