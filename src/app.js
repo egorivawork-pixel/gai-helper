@@ -136,8 +136,8 @@ function icon(name, size = 20) {
 function categoryIcon(cat, size = 20) { return icon(cat?.icon || 'file-text', size); }
 function escapeHtml(value = '') { return String(value).replace(/[&<>"']/g, (char) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char])); }
 function heading(eyebrow, title, description = '') { return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1>${description ? `<p>${description}</p>` : ''}</div></div>`; }
-function nav() { return `<nav class="bottom-nav" aria-label="Основная навигация">${[['home','Главная','home'],['search','Поиск','search'],['library','База','layers'],['tools','Инструменты','sliders-horizontal'],['saved','Избранное','bookmark']].map(([id,label,ico]) => `<button class="nav-item ${state.section===id?'active':''}" data-nav="${id}"><span class="nav-icon">${icon(ico,19)}</span><span>${label}</span></button>`).join('')}</nav>`; }
-function topbar() { return `<header class="topbar"><div class="brand-lockup" data-nav="home"><div class="brand-mark">${icon('shield-check',21)}</div><div class="brand-copy"><strong>ГАИ Помощник</strong><span>Справочная система</span></div></div><div class="top-actions"><button class="icon-button" data-action="updates" aria-label="Обновления">${icon('bell',19)}<i></i></button><button class="avatar-button" data-action="profile" aria-label="Профиль">${icon('user',18)}</button></div></header>`; }
+function nav() { return `<nav class="bottom-nav" aria-label="Основная навигация">${[['home','Главная','home'],['search','Поиск','search'],['library','Нормы','layers'],['tools','Инструменты','sliders-horizontal'],['saved','Избранное','bookmark']].map(([id,label,ico]) => `<button class="nav-item ${state.section===id?'active':''}" data-nav="${id}"><span class="nav-icon">${icon(ico,19)}</span><span>${label}</span></button>`).join('')}</nav>`; }
+function topbar() { return `<header class="topbar"><div class="brand-lockup" data-nav="home"><div class="brand-mark">${icon('shield-check',21)}</div><div class="brand-copy"><strong>ГАИ Помощник</strong><span>КоАП · ПДД · фабулы</span></div></div><div class="top-actions"><button class="icon-button" data-action="updates" aria-label="Обновления">${icon('bell',19)}<i></i></button><button class="avatar-button" data-action="profile" aria-label="Профиль">${icon('user',18)}</button></div></header>`; }
 function sourceNote(text) { return `<div class="source-note">${icon('info',15)}<span>${text}</span></div>`; }
 function categoryTile(cat) { return `<button class="category-tile accent-${cat.color}" data-category="${cat.id}"><span class="tile-icon">${categoryIcon(cat,21)}</span><strong>${cat.title}</strong><small>${cat.subtitle}</small><span class="tile-arrow">${icon('arrow-right',15)}</span></button>`; }
 function toolFeature(ico, title, desc, tool, tag = '') { return `<button class="tool-feature" data-tool="${tool}"><span class="feature-icon">${icon(ico,21)}</span><span class="feature-copy"><strong>${title}</strong><small>${desc}</small></span>${tag?`<span class="feature-tag">${tag}</span>`:''}${icon('chevron-right',17)}</button>`; }
@@ -152,14 +152,41 @@ function getFiltered() {
   return references.filter((item) => (state.category==='all'||item.category===state.category) && (!q || `${item.title} ${item.subtitle} ${item.kind} ${item.searchText||''} ${(item.tags||[]).join(' ')}`.toLocaleLowerCase('ru').includes(q)));
 }
 function homeScreen() {
-  const nextUpdate = updateItems.filter((item) => item.status === 'future').sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))[0];
-  return `<div class="screen-stack home-screen">
-    <section class="welcome-panel"><div class="welcome-orbit orbit-one"></div><div class="welcome-orbit orbit-two"></div><div class="welcome-content"><div class="welcome-kicker"><span class="live-dot"></span> РАБОЧЕЕ ПРОСТРАНСТВО</div><h1>Всё необходимое<br/><em>под рукой.</em></h1><p>Нормативная база, практические инструменты и быстрый поиск в одном месте.</p><button class="welcome-action" data-nav="search">Перейти к поиску ${icon('arrow-right',16)}</button></div><div class="welcome-shield">${icon('shield-check',88)}</div></section>
-    ${searchbar('Найти статью, пункт ПДД или документ...')}
-    <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">БЫСТРЫЙ ДОСТУП</div><h2>Основные разделы</h2></div><button class="text-action" data-nav="library">Все разделы ${icon('arrow-right',15)}</button></div><div class="quick-grid">${categories.slice(0,4).map(categoryTile).join('')}</div></section>
-    <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">РАБОЧИЕ ИНСТРУМЕНТЫ</div><h2>Помощники</h2></div></div><div class="tool-feature-list">${toolFeature('brain-circuit','Помощник по квалификации','Разбор обстоятельств и поиск подходящих норм','qualifier','Следующий этап')}${toolFeature('file-pen','Конструктор фабулы','Структурируйте описание только установленных фактов','fabula')}${toolFeature('calendar','Калькулятор дат','Технический расчёт календарной даты','deadline')}</div></section>
-    <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">ИЗМЕНЕНИЯ ЗАКОНОДАТЕЛЬСТВА</div><h2>Ближайшее обновление</h2></div><button class="text-action" data-tool="updates">Все изменения ${icon('arrow-right',15)}</button></div><div class="recent-card" data-tool="updates"><div class="recent-icon">${icon('calendar-clock',21)}</div><div class="recent-copy"><strong>${escapeHtml(nextUpdate?.title || 'Новые изменения появятся здесь')}</strong><span>${nextUpdate ? `Вступает в силу ${escapeHtml(nextUpdate.effectiveFrom)}` : 'Пока нет будущих изменений в реестре'}</span></div>${icon('chevron-right',18)}</div></section>
-    <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">БИБЛИОТЕКА</div><h2>Основные документы</h2></div><button class="icon-text-button" data-nav="library">Открыть ${icon('chevron-right',16)}</button></div><div class="recent-card" data-open="koap"><div class="recent-icon">${icon('scale',21)}</div><div class="recent-copy"><strong>КоАП РФ</strong><span>Редакция от 04.08.2026 · действует с 03.11.2026</span></div>${icon('chevron-right',18)}</div><div class="recent-card" data-open="pdd"><div class="recent-icon">${icon('car-front',21)}</div><div class="recent-copy"><strong>ПДД РФ</strong><span>Редакция от 28.08.2026 · будущие изменения отдельно</span></div>${icon('chevron-right',18)}</div>${sourceNote(dataLoadError ? 'Не удалось загрузить JSON-реестр. Проверьте подключение и доступность файлов в папке data.' : `Реестр обновлён ${appMeta.asOf}. В каталоге есть справочные указатели и подробные карточки отдельных статей; редакцию сверяй по источникам.`)}</section>
+  const recent = state.history.map((id) => references.find((item) => item.id === id)).filter(Boolean).slice(0, 2);
+  return `<div class="screen-stack home-screen home-screen--compact">
+    <section class="home-intro">
+      <div class="eyebrow">РАБОЧАЯ ШПАРГАЛКА</div>
+      <h1>Найти норму.<br/><em>Составить фабулу.</em></h1>
+      <p>КоАП РФ, ПДД и готовые формулировки — без лишних разделов на главном экране.</p>
+    </section>
+    ${searchbar('Номер статьи, пункт ПДД или ситуация...')}
+    <section class="home-primary">
+      <div class="section-title-row"><div><div class="eyebrow">БЫСТРЫЙ ДОСТУП</div><h2>С чего начнём?</h2></div></div>
+      <div class="home-primary-grid">
+        <button class="home-entry home-entry--koap" data-category="koap">
+          <span class="home-entry-icon">${icon('scale',25)}</span>
+          <strong>КоАП РФ</strong>
+          <small>Статьи, части и фабулы</small>
+          <span class="home-entry-arrow">${icon('arrow-right',17)}</span>
+        </button>
+        <button class="home-entry home-entry--pdd" data-category="pdd">
+          <span class="home-entry-icon">${icon('car-front',25)}</span>
+          <strong>ПДД РФ</strong>
+          <small>Пункты правил и приложения</small>
+          <span class="home-entry-arrow">${icon('arrow-right',17)}</span>
+        </button>
+      </div>
+    </section>
+    ${recent.length ? `<section class="home-recent">
+      <div class="section-title-row"><div><div class="eyebrow">БЫСТРЫЙ ВОЗВРАТ</div><h2>Недавно открывали</h2></div></div>
+      <div class="home-recent-list">${recent.map((item) => `<button class="home-recent-item" data-open="${escapeHtml(item.id)}"><span>${icon(item.category === 'pdd' ? 'car-front' : 'scale',18)}</span><strong>${escapeHtml(item.title)}</strong>${icon('chevron-right',16)}</button>`).join('')}</div>
+    </section>` : ''}
+    <div class="home-secondary-links">
+      <button data-nav="library">${icon('layers',17)} Все материалы</button>
+      <button data-nav="tools">${icon('sliders-horizontal',17)} Инструменты</button>
+      <button data-nav="saved">${icon('bookmark',17)} Избранное</button>
+    </div>
+    ${dataLoadError ? sourceNote('Не удалось загрузить нормативный реестр. Проверьте подключение к интернету.') : ''}
   </div>`;
 }
 function searchScreen() {
