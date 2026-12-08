@@ -482,7 +482,7 @@
                 "kind": "Правила выдачи водительских удостоверений",
                 "reference": "п. 37 Правил, утверждённых постановлением Правительства РФ № 1097",
                 "description": "При наличии медицинских показаний в удостоверении указываются условия, при соблюдении которых допускается управление транспортным средством.",
-                "url": "https://www.consultant.ru/document/cons_doc_LAW_171894/"
+                "url": "https://www.consultant.ru/document/cons_doc_LAW_170282/"
               },
               {
                 "kind": "Приказ МВД России № 365",
@@ -635,7 +635,7 @@
         "relatedNorms": [
           {
             "title": "Пункт 2.1.1 ПДД РФ",
-            "url": "https://www.consultant.ru/document/cons_doc_LAW_2709/a4b879c29ebc2ff9a56a0595499b6eb2dce7980e/",
+            "url": "https://base.garant.ru/483426590/",
             "note": "Обязанность иметь при себе и предъявлять удостоверение соответствующей категории или подкатегории."
           },
           {
@@ -1467,7 +1467,7 @@
       },
       {
         "label": "Пункт 2.1.1 ПДД РФ — обязанности водителя",
-        "url": "https://www.consultant.ru/document/cons_doc_LAW_2709/a4b879c29ebc2ff9a56a0595499b6eb2dce7980e/",
+        "url": "https://base.garant.ru/483426590/",
         "kind": "traffic-rules"
       },
       {
