@@ -1,14 +1,14 @@
 import { categories, categoryById } from './data.js';
 
 let references = [];
-let appMeta = { asOf: 'неизвестно', version: '0.4.0' };
+let appMeta = { asOf: 'неизвестно', version: '0.5.0' };
 let updateItems = [];
 let dataLoadError = false;
 
 async function loadData() {
   try {
     const manifest = await fetch('./data/manifest.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('manifest'); return r.json(); });
-    appMeta = { asOf: manifest.asOf || 'неизвестно', version: manifest.appVersion || '0.4.0' };
+    appMeta = { asOf: manifest.asOf || 'неизвестно', version: manifest.appVersion || '0.5.0' };
     const datasets = await Promise.all(manifest.datasets.map((path) => {
       const dataPath = path.startsWith('./data/') ? path : `./data/${path.replace(/^\.\//, '')}`;
       return fetch(dataPath, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(dataPath); return r.json(); });
