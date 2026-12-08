@@ -216,53 +216,88 @@ function renderArticleDetail(item) {
   const isSaved = state.saved.includes(item.id);
   const totalFabulas = article.parts.reduce((sum, part) => sum + part.fabulas.length, 0);
   const parts = article.parts.map((part) => `
-    <button class="law-part-card" data-part="${escapeHtml(part.id)}">
-      <div class="law-part-head"><span>ЧАСТЬ ${escapeHtml(part.number)}</span><b>${part.fabulas.length} ${part.fabulas.length===1?'фабула':part.fabulas.length<5?'фабулы':'фабул'}</b></div>
-      <strong>${escapeHtml(part.title)}</strong>
-      <p>${escapeHtml(part.text)}</p>
-      <div class="law-sanction"><span>САНКЦИЯ</span><b>${escapeHtml(part.sanction)}</b></div>
-      <div class="law-part-open">Открыть часть и фабулы ${icon('chevron-right',16)}</div>
+    <button class="law-part-card law-part-card--${escapeHtml(part.number)}" data-part="${escapeHtml(part.id)}">
+      <span class="law-part-number">ЧАСТЬ ${escapeHtml(part.number)}</span>
+      <span class="law-part-copy">
+        <strong>${escapeHtml(part.title)}</strong>
+        <small>${part.fabulas.length} ${part.fabulas.length===1?'фабула':part.fabulas.length<5?'фабулы':'фабул'} · открыть</small>
+      </span>
+      <span class="law-part-arrow">${icon('chevron-right',19)}</span>
     </button>`).join('');
   const notes = article.generalNotes.map((note) => `<article class="law-note"><strong>${escapeHtml(note.title)}</strong><p>${escapeHtml(note.text)}</p></article>`).join('');
-  return `<div class="screen-stack detail-screen law-screen">
+  return `<div class="screen-stack detail-screen law-screen law-screen--article">
     <button class="back-link" data-action="back">${icon('arrow-left',17)} К главе 12 КоАП РФ</button>
-    <div class="detail-topline"><span class="eyebrow">КОАП РФ · ГЛАВА 12</span><span class="data-status"><i></i>ПОДРОБНАЯ КАРТОЧКА</span></div>
+    <div class="law-screen-kicker"><span class="law-level law-level--article">КОАП РФ · ГЛАВА 12</span><span class="law-review-date">Проверено ${escapeHtml(article.reviewedAt)}</span></div>
     <h1 class="detail-title">Статья ${escapeHtml(article.number)}. ${escapeHtml(article.title)}</h1>
-    <p class="detail-subtitle">${escapeHtml(article.summary)}</p>
-    <div class="detail-actions">
-      <button class="action-button ${isSaved?'saved':''}" data-action="save-selected">${icon(isSaved?'bookmark-check':'bookmark',17)} ${isSaved?'В избранном':'В избранное'}</button>
-      <button class="action-button" data-action="copy-source">${icon('copy',17)} Скопировать реквизиты</button>
+    <p class="law-article-summary">${escapeHtml(article.summary)}</p>
+    <div class="law-article-actions">
+      <span class="law-total-count">${article.parts.length} части · ${totalFabulas} фабул</span>
+      <button class="action-button ${isSaved?'saved':''}" data-action="save-selected">${icon(isSaved?'bookmark-check':'bookmark',16)} ${isSaved?'В избранном':'В избранное'}</button>
     </div>
-    <div class="law-edition"><div><span>РЕДАКЦИЯ</span><b>${escapeHtml(article.edition)}</b></div><div><span>ПРОВЕРЕНО</span><b>${escapeHtml(article.reviewedAt)}</b></div></div>
-    <div class="detail-warning">${icon('info',18)}<div><strong>Справочная карточка с фабулами</strong><span>Текст частей и санкции приведены по указанной редакции. Фабулы — редактируемые шаблоны, а не готовые выводы о виновности. Заполняй только подтверждённые обстоятельства и сверяй норму на дату события.</span></div></div>
-    <section class="detail-section"><div class="section-title-row"><div><div class="eyebrow">СТРУКТУРА СТАТЬИ</div><h2>Выбери часть</h2></div><span class="count-pill">4 части · ${totalFabulas} фабул</span></div><div class="law-parts">${parts}</div></section>
-    <section class="detail-section"><div class="eyebrow">ВАЖНЫЕ ПРАВИЛА ПРИМЕНЕНИЯ</div><div class="law-notes">${notes}</div></section>
-    <section class="detail-section source-block"><div class="eyebrow">ИСТОЧНИКИ И НОРМАТИВНЫЕ ССЫЛКИ</div>${renderArticleSources(article.sources)}<small>Срез реестра: ${escapeHtml(appMeta.asOf)}. Перед использованием проверь официальную публикацию и редакцию на дату события.</small></section>
+    <section class="law-choice-section">
+      <div class="law-section-heading"><span class="eyebrow">ВЫБЕРИ НУЖНУЮ ЧАСТЬ</span><span class="law-step-label">ШАГ 1 ИЗ 3</span></div>
+      <div class="law-parts law-parts--color">${parts}</div>
+    </section>
+    <details class="law-accordion law-accordion--muted">
+      <summary>Общие пояснения и источники</summary>
+      <div class="law-accordion-content">
+        <div class="law-notes">${notes}</div>
+        <div class="law-source-links">${renderArticleSources(article.sources)}</div>
+        <small class="law-source-footnote">Редакция: ${escapeHtml(article.edition)}. Перед применением сверяй норму на дату события.</small>
+      </div>
+    </details>
   </div>`;
 }
 function renderArticlePart(item) {
   const article = item.articleDetail;
   const part = articlePartById(item, state.selectedPartId);
   if (!part) { state.articleView='article'; return renderArticleDetail(item); }
-  const fabulas = part.fabulas.map((fabula) => `
-    <button class="law-fabula-row" data-fabula="${escapeHtml(fabula.id)}">
-      <span class="law-fabula-number">${icon('file-pen-line',18)}</span>
-      <span><strong>${escapeHtml(fabula.title)}</strong><small>${escapeHtml(fabula.when)}</small></span>
-      ${icon('chevron-right',17)}
-    </button>`).join('');
+  const fabulas = part.fabulas.map((fabula, index) => {
+    const chips = (fabula.legalBasis || []).slice(0, 3).map((norm) => {
+      const tone = norm.kind.includes('ПДД') ? 'pdd' : norm.kind.includes('Пленума') ? 'court' : 'law';
+      return `<span class="law-norm-chip law-norm-chip--${tone}">${escapeHtml(norm.reference)}</span>`;
+    }).join('');
+    return `
+      <button class="law-fabula-row" data-fabula="${escapeHtml(fabula.id)}">
+        <span class="law-fabula-index">${String(index + 1).padStart(2,'0')}</span>
+        <span class="law-fabula-copy">
+          <strong>${escapeHtml(fabula.title)}</strong>
+          <small>${escapeHtml(fabula.when)}</small>
+          <span class="law-chip-row">${chips}</span>
+        </span>
+        <span class="law-fabula-arrow">${icon('chevron-right',18)}</span>
+      </button>`;
+  }).join('');
   const establish = part.establish.map((line) => `<li>${escapeHtml(line)}</li>`).join('');
   const cautions = part.cautions.map((note) => `<article class="law-note"><strong>${escapeHtml(note.title)}</strong><p>${escapeHtml(note.text)}</p></article>`).join('');
-  const related = part.relatedNorms.map((norm) => `<a href="${escapeHtml(norm.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(norm.title)}</b><span>${escapeHtml(norm.note)}</span>${icon('external-link',14)}</a>`).join('');
-  return `<div class="screen-stack detail-screen law-screen">
+  const related = part.relatedNorms.map((norm) => `<a href="${escapeHtml(norm.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(norm.title)}</b><span>${escapeHtml(norm.note)}</span>${icon('external-link',13)}</a>`).join('');
+  return `<div class="screen-stack detail-screen law-screen law-screen--part">
     <button class="back-link" data-action="back">${icon('arrow-left',17)} К статье ${escapeHtml(article.number)}</button>
-    <div class="detail-topline"><span class="eyebrow">СТАТЬЯ ${escapeHtml(article.number)}</span><span class="count-pill">ЧАСТЬ ${escapeHtml(part.number)}</span></div>
+    <div class="law-screen-kicker"><span class="law-level law-level--part">СТАТЬЯ ${escapeHtml(article.number)} · ЧАСТЬ ${escapeHtml(part.number)}</span><span class="law-step-label">ШАГ 2 ИЗ 3</span></div>
     <h1 class="detail-title">${escapeHtml(part.title)}</h1>
-    <div class="law-text-block"><span>ДИСПОЗИЦИЯ</span><p>${escapeHtml(part.text)}</p></div>
-    <div class="law-sanction law-sanction-large"><span>САНКЦИЯ</span><b>${escapeHtml(part.sanction)}</b><p>${escapeHtml(part.sanctionNote)}</p><div class="law-discount">${escapeHtml(part.discount)}</div></div>
-    <section class="detail-section"><div class="eyebrow">ЧТО НЕОБХОДИМО УСТАНОВИТЬ</div><p>${escapeHtml(part.overview)}</p><ul class="law-bullet-list">${establish}</ul></section>
-    <section class="detail-section"><div class="section-title-row"><div><div class="eyebrow">ШАБЛОНЫ ОПИСАНИЯ</div><h2>Фабулы части ${escapeHtml(part.number)}</h2></div><span class="count-pill">${part.fabulas.length}</span></div><div class="law-fabula-list">${fabulas}</div></section>
-    <section class="detail-section"><div class="eyebrow">ВАЖНО УЧЕСТЬ</div><div class="law-notes">${cautions}</div></section>
-    <section class="detail-section"><div class="eyebrow">СВЯЗАННЫЕ НОРМЫ</div><div class="law-related-list">${related}</div></section>
+    <div class="law-sanction law-sanction--compact">
+      <span class="law-card-label">САНКЦИЯ</span>
+      <strong>${escapeHtml(part.sanction)}</strong>
+      <details class="law-inline-details"><summary>Льгота и условия применения</summary><p>${escapeHtml(part.sanctionNote)}</p><p>${escapeHtml(part.discount)}</p></details>
+    </div>
+    <section class="law-choice-section">
+      <div class="law-section-heading"><div><span class="eyebrow">ВЫБЕРИ СИТУАЦИЮ</span><h2>Фабулы части ${escapeHtml(part.number)}</h2></div><span class="law-total-count">${part.fabulas.length}</span></div>
+      <div class="law-fabula-list">${fabulas}</div>
+    </section>
+    <details class="law-accordion law-accordion--blue">
+      <summary>Что необходимо проверить</summary>
+      <div class="law-accordion-content">
+        <p class="law-accordion-lead">${escapeHtml(part.overview)}</p>
+        <ul class="law-bullet-list">${establish}</ul>
+      </div>
+    </details>
+    <details class="law-accordion law-accordion--amber">
+      <summary>Важные нюансы и связанные нормы</summary>
+      <div class="law-accordion-content">
+        <div class="law-notes">${cautions}</div>
+        <div class="law-related-list">${related}</div>
+      </div>
+    </details>
   </div>`;
 }
 function renderArticleFabula(item) {
@@ -271,27 +306,60 @@ function renderArticleFabula(item) {
   const fabula = articleFabulaById(part, state.selectedFabulaId);
   if (!part || !fabula) { state.articleView='part'; return renderArticlePart(item); }
   const values = state.fabulaValues[fabula.id] || {};
-  const fields = fabula.fields.map((field) => {
+  const fieldMarkup = (field) => {
     const value = values[field.id] || '';
     const control = field.multiline
       ? `<textarea rows="3" data-fabula-field="${escapeHtml(field.id)}" placeholder="${escapeHtml(field.placeholder)}">${escapeHtml(value)}</textarea>`
       : `<input data-fabula-field="${escapeHtml(field.id)}" value="${escapeHtml(value)}" placeholder="${escapeHtml(field.placeholder)}" autocomplete="off">`;
-    return `<label class="form-field"><span>${escapeHtml(field.label)}</span>${control}</label>`;
+    return `<label class="form-field ${field.multiline?'form-field--wide':''}"><span>${escapeHtml(field.label)}</span>${control}</label>`;
+  };
+  const commonIds = new Set(['dateTime','newDateTime','place','person','transferor','driver','vehicle','plate']);
+  const commonFields = fabula.fields.filter((field) => commonIds.has(field.id));
+  const extraFields = fabula.fields.filter((field) => !commonIds.has(field.id));
+  const fields = `
+    <div class="law-field-group"><div class="law-field-heading">Основные сведения</div><div class="law-field-grid">${commonFields.map(fieldMarkup).join('')}</div></div>
+    ${extraFields.length ? `<div class="law-field-group"><div class="law-field-heading">Обстоятельства ситуации</div><div class="law-field-grid">${extraFields.map(fieldMarkup).join('')}</div></div>` : ''}
+  `;
+  const notes = (fabula.notes || []).map((note) => `<article class="law-note"><p>${escapeHtml(note)}</p></article>`).join('');
+  const legalBasis = (fabula.legalBasis || []).map((norm) => {
+    const tone = norm.kind.includes('ПДД') ? 'pdd' : norm.kind.includes('Пленума') ? 'court' : 'law';
+    return `<article class="law-basis-item law-basis-item--${tone}">
+      <div class="law-basis-head"><span>${escapeHtml(norm.kind)}</span><strong>${escapeHtml(norm.reference)}</strong></div>
+      <p>${escapeHtml(norm.description)}</p>
+      <a href="${escapeHtml(norm.url)}" target="_blank" rel="noopener noreferrer">Открыть источник ${icon('external-link',12)}</a>
+    </article>`;
   }).join('');
-  const notes = fabula.notes.map((note) => `<div class="law-fabula-note">${icon('info',15)}<span>${escapeHtml(note)}</span></div>`).join('');
-  const legalBasis = (fabula.legalBasis || []).map((item) => `<article class="law-basis-item"><div class="law-basis-head"><span>${escapeHtml(item.kind)}</span><strong>${escapeHtml(item.reference)}</strong></div><p>${escapeHtml(item.description)}</p><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Открыть нормативный источник ${icon('external-link',13)}</a></article>`).join('');
+  const chips = (fabula.legalBasis || []).map((norm) => {
+    const tone = norm.kind.includes('ПДД') ? 'pdd' : norm.kind.includes('Пленума') ? 'court' : 'law';
+    return `<span class="law-norm-chip law-norm-chip--${tone}">${escapeHtml(norm.kind.includes('ПДД') ? 'ПДД · ' : '')}${escapeHtml(norm.reference)}</span>`;
+  }).join('');
   const hasValues = Object.values(values).some((value) => String(value).trim());
-  return `<div class="screen-stack detail-screen law-screen">
-    <button class="back-link" data-action="back">${icon('arrow-left',17)} К части ${escapeHtml(part.number)}</button>
-    <div class="detail-topline"><span class="eyebrow">СТАТЬЯ ${escapeHtml(article.number)} · ЧАСТЬ ${escapeHtml(part.number)}</span><span class="data-status"><i></i>ШАБЛОН</span></div>
+  return `<div class="screen-stack detail-screen law-screen law-screen--fabula">
+    <button class="back-link" data-action="back">${icon('arrow-left',17)} К фабулам части ${escapeHtml(part.number)}</button>
+    <div class="law-screen-kicker"><span class="law-level law-level--fabula">СТАТЬЯ ${escapeHtml(article.number)} · ЧАСТЬ ${escapeHtml(part.number)}</span><span class="law-step-label">ШАГ 3 ИЗ 3</span></div>
     <h1 class="detail-title">${escapeHtml(fabula.title)}</h1>
-    <p class="detail-subtitle">${escapeHtml(fabula.when)}</p>
-    <div class="detail-warning">${icon('info',18)}<div><strong>Заполняй только подтверждённые сведения</strong><span>Не добавляй обстоятельства по предположению. Если факт не установлен, оставь поле пустым и проверь, нужен ли он для описания.</span></div></div>
-    ${legalBasis ? `<section class="detail-section"><div class="eyebrow">ЧТО УКАЗАТЬ КАК НАРУШЕННОЕ ТРЕБОВАНИЕ</div><div class="law-basis-list">${legalBasis}</div></section>` : ''}
-    <section class="detail-section"><div class="eyebrow">ДАННЫЕ ДЛЯ ФАБУЛЫ</div><div class="form-card law-fabula-form">${fields}</div></section>
-    ${notes ? `<section class="detail-section"><div class="eyebrow">МЕТОДИЧЕСКИЕ ЗАМЕЧАНИЯ</div>${notes}</section>` : ''}
-    <section class="detail-section"><div class="generated-card law-generated"><div class="generated-head"><div><div class="eyebrow">ПРЕДПРОСМОТР</div><strong>Текст фабулы</strong></div><span class="draft-badge">Черновик</span></div><pre id="selected-fabula-preview">${escapeHtml(selectedFabulaText(fabula))}</pre><button class="primary-button full" id="copy-selected-fabula" ${hasValues?'':'disabled'}>${icon('copy',17)} Скопировать фабулу</button></div></section>
-    <div class="legal-note">Текст сформирован из введённых тобой данных и заранее подготовленного шаблона. Он не подтверждает наличие состава правонарушения и не заменяет проверку доказательств, редакции нормы и полномочий составителя.</div>
+    <p class="law-fabula-description">${escapeHtml(fabula.when)}</p>
+    <section class="law-norm-section">
+      <div class="law-field-heading">Нормативная основа</div>
+      <div class="law-chip-row law-chip-row--large">${chips}</div>
+      <details class="law-accordion law-accordion--violet">
+        <summary>Пояснения и ссылки на нормы</summary>
+        <div class="law-accordion-content"><div class="law-basis-list">${legalBasis}</div></div>
+      </details>
+    </section>
+    <section class="law-field-section">
+      <div class="law-section-heading"><div><span class="eyebrow">ЗАПОЛНИ ДАННЫЕ</span><h2>Сведения для фабулы</h2></div><span class="law-step-label">ПОЛЯ МОЖНО ПРОПУСТИТЬ</span></div>
+      <div class="form-card law-fabula-form">${fields}</div>
+    </section>
+    <section class="law-preview-section">
+      <div class="generated-card law-generated">
+        <div class="generated-head"><div><div class="eyebrow">ГОТОВЫЙ ЧЕРНОВИК</div><strong>Текст фабулы</strong></div><span class="draft-badge">Черновик</span></div>
+        <pre id="selected-fabula-preview">${escapeHtml(selectedFabulaText(fabula))}</pre>
+        <button class="primary-button full law-copy-button" id="copy-selected-fabula" ${hasValues?'':'disabled'}>${icon('copy',17)} Скопировать фабулу</button>
+      </div>
+    </section>
+    ${notes ? `<details class="law-accordion law-accordion--amber"><summary>Методические замечания</summary><div class="law-accordion-content"><div class="law-notes">${notes}</div></div></details>` : ''}
+    <details class="law-accordion law-accordion--muted"><summary>Ограничения шаблона</summary><div class="law-accordion-content"><p>Текст — черновик. Включай только установленные обстоятельства, проверяй состав, доказательства, редакцию нормы и полномочия составителя.</p></div></details>
   </div>`;
 }
 function documentScreen(item) {
@@ -343,7 +411,7 @@ function renderTool() { return state.tool==='fabula'?fabulaTool():state.tool==='
 function render() {
   const root = $('#root');
   let content = state.selected ? (state.selected.articleDetail ? (state.articleView==='fabula' ? renderArticleFabula(state.selected) : state.articleView==='part' ? renderArticlePart(state.selected) : renderArticleDetail(state.selected)) : documentScreen(state.selected)) : state.tool ? renderTool() : state.profile ? profileScreen() : state.section==='home' ? homeScreen() : state.section==='search' ? searchScreen() : state.section==='library' ? libraryScreen() : state.section==='tools' ? toolsScreen() : savedScreen();
-  root.innerHTML = `<div class="app-shell">${topbar()}<main class="main-content">${content}</main>${!state.selected&&!state.tool&&!state.profile?nav():''}<div class="data-ribbon"><span class="demo-dot"></span> РЕЕСТР · ${escapeHtml(appMeta.asOf)}</div></div>`;
+  root.innerHTML = `<div class="app-shell">${topbar()}<main class="main-content">${content}</main>${!state.selected&&!state.tool&&!state.profile?nav():''}${state.selected ? "" : `<div class="data-ribbon"><span class="demo-dot"></span> РЕЕСТР · ${escapeHtml(appMeta.asOf)}</div>`}</div>`;
   bindBackButton();
 }
 function bindBackButton() {
