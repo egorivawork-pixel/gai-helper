@@ -1,0 +1,14 @@
+{
+  "name": "ГАИ Помощник",
+  "short_name": "ГАИ Помощник",
+  "description": "Личный справочник по КоАП РФ, ПДД и рабочим инструментам.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c131d",
+  "theme_color": "#101722",
+  "icons": [
+    { "src": "./assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
