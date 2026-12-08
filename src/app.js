@@ -1,14 +1,14 @@
 import { categories, categoryById } from './data.js';
 
 let references = [];
-let appMeta = { asOf: 'неизвестно', version: '0.5.0' };
+let appMeta = { asOf: 'неизвестно', version: '0.6.0' };
 let updateItems = [];
 let dataLoadError = false;
 
 async function loadData() {
   try {
     const manifest = await fetch('./data/manifest.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('manifest'); return r.json(); });
-    appMeta = { asOf: manifest.asOf || 'неизвестно', version: manifest.appVersion || '0.5.0' };
+    appMeta = { asOf: manifest.asOf || 'неизвестно', version: manifest.appVersion || '0.6.0' };
     const datasets = await Promise.all(manifest.datasets.map((path) => {
       const dataPath = path.startsWith('./data/') ? path : `./data/${path.replace(/^\.\//, '')}`;
       return fetch(dataPath, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(dataPath); return r.json(); });
@@ -265,7 +265,7 @@ function renderArticlePart(item) {
           <small>${escapeHtml(fabula.when)}</small>
           <span class="law-chip-row">${chips}</span>
         </span>
-        <span class="law-fabula-arrow">${icon('chevron-right',18)}</span>
+        <span class="law-fabula-open">Открыть ${icon('chevron-right',16)}</span>
       </button>`;
   }).join('');
   const establish = part.establish.map((line) => `<li>${escapeHtml(line)}</li>`).join('');
@@ -411,7 +411,7 @@ function renderTool() { return state.tool==='fabula'?fabulaTool():state.tool==='
 function render() {
   const root = $('#root');
   let content = state.selected ? (state.selected.articleDetail ? (state.articleView==='fabula' ? renderArticleFabula(state.selected) : state.articleView==='part' ? renderArticlePart(state.selected) : renderArticleDetail(state.selected)) : documentScreen(state.selected)) : state.tool ? renderTool() : state.profile ? profileScreen() : state.section==='home' ? homeScreen() : state.section==='search' ? searchScreen() : state.section==='library' ? libraryScreen() : state.section==='tools' ? toolsScreen() : savedScreen();
-  root.innerHTML = `<div class="app-shell">${topbar()}<main class="main-content">${content}</main>${!state.selected&&!state.tool&&!state.profile?nav():''}${state.selected ? "" : `<div class="data-ribbon"><span class="demo-dot"></span> РЕЕСТР · ${escapeHtml(appMeta.asOf)}</div>`}</div>`;
+  root.innerHTML = `<div class="app-shell">${topbar()}<main class="main-content">${content}</main>${!state.selected&&!state.tool&&!state.profile?nav():''}${state.selected || state.tool || state.profile ? "" : `<div class="data-ribbon"><span class="demo-dot"></span> РЕЕСТР · ${escapeHtml(appMeta.asOf)}</div>`}</div>`;
   bindBackButton();
 }
 function bindBackButton() {
@@ -512,7 +512,7 @@ document.addEventListener('click',(event)=>{
 
 const tg=window.Telegram?.WebApp;
 if(tg){
-  tg.ready?.(); tg.expand?.(); tg.setHeaderColor?.('#101722'); tg.setBackgroundColor?.('#101722');
+  tg.ready?.(); tg.expand?.(); tg.setHeaderColor?.('#ffffff'); tg.setBackgroundColor?.('#f3f5f8');
   const params=tg.themeParams||{};
   if(params.bg_color) document.documentElement.style.setProperty('--tg-bg',params.bg_color);
   if(params.text_color) document.documentElement.style.setProperty('--tg-text',params.text_color);
