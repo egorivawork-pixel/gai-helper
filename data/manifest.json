@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
-  "appVersion": "0.2.0",
+  "appVersion": "0.3.0",
   "asOf": "2026-12-08",
   "lastReviewedAt": "2026-12-08",
   "description": "Начальный реестр нормативных документов и указателей. Полные тексты актов открываются по ссылкам на источники; индекс не заменяет официальную публикацию.",
   "datasets": [
     "./catalog.json",
     "./koap/chapter-12.json",
+    "./koap/12-7.json",
     "./koap/procedure-articles.json",
     "./pdd/sections.json",
     "./updates.json",
