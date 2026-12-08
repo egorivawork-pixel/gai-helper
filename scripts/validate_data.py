@@ -63,6 +63,32 @@ for relative, collection, key in [
     if len(values) != len(set(values)):
         errors.append(f"{relative}: duplicate entry number")
 
+detail = load_json("data/koap/12-7.json")
+if detail:
+    article = detail.get("article", {})
+    if article.get("referenceId") != "koap12-12-7":
+        errors.append("data/koap/12-7.json: unexpected article referenceId")
+    parts = article.get("parts", [])
+    part_ids = [part.get("id") for part in parts]
+    if len(parts) != 4 or len(part_ids) != len(set(part_ids)):
+        errors.append("data/koap/12-7.json: expected four uniquely identified article parts")
+    fabula_ids: list[str] = []
+    for part in parts:
+        if not part.get("text") or not part.get("sanction"):
+            errors.append(f"article part missing text or sanction: {part.get('id')}")
+        for fabula in part.get("fabulas", []):
+            fabula_ids.append(fabula.get("id"))
+            field_ids = {field.get("id") for field in fabula.get("fields", [])}
+            tokens = set(re.findall(r"\\{\\{([^}]+)\\}\\}", fabula.get("template", "")))
+            missing_fields = tokens - field_ids
+            if missing_fields:
+                errors.append(f"fabula {fabula.get('id')}: template fields not defined: {sorted(missing_fields)}")
+    if len(fabula_ids) != len(set(fabula_ids)):
+        errors.append("data/koap/12-7.json: duplicate fabula id")
+    for source in article.get("sources", []):
+        if not str(source.get("url", "")).startswith("https://"):
+            errors.append(f"article source has invalid URL: {source.get('label')}")
+
 updates = load_json("data/updates.json")
 if updates:
     ids = [item.get("id") for item in updates.get("updates", [])]
