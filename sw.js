@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gai-helper-shell-v2';
+const CACHE_NAME = 'gai-helper-shell-v3';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL_FILES = [
   './data/manifest.json',
   './data/catalog.json',
   './data/koap/chapter-12.json',
+  './data/koap/12-7.json',
   './data/koap/procedure-articles.json',
   './data/pdd/sections.json',
   './data/updates.json',
