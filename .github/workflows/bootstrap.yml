@@ -1,0 +1,92 @@
+name: Bootstrap and deploy GAI Helper
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  bootstrap-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract project archive into repository
+        run: |
+          python - <<'PY'
+          import pathlib
+          import shutil
+          import subprocess
+
+          root = pathlib.Path.cwd()
+          parts = sorted((root / ".bootstrap").glob("part-*.bin"))
+          if len(parts) != 11:
+              raise SystemExit(f"Expected 11 archive chunks, found {len(parts)}")
+
+          archive_path = pathlib.Path("/tmp/gai-helper.tar.xz")
+          archive_path.write_bytes(b"".join(part.read_bytes() for part in parts))
+          subprocess.run(["tar", "-xJf", str(archive_path), "-C", "/tmp"], check=True)
+
+          source = pathlib.Path("/tmp/traffic-helper-miniapp")
+          if not source.is_dir():
+              raise SystemExit("Project archive has an unexpected structure")
+
+          for item in source.iterdir():
+              target = root / item.name
+              if item.is_dir():
+                  shutil.copytree(item, target, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(item, target)
+
+          shutil.rmtree(root / ".bootstrap")
+          (root / ".github" / "workflows" / "bootstrap.yml").unlink(missing_ok=True)
+          print("Project extracted")
+          PY
+
+      - name: Commit extracted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Add GAI Helper v0.2.0 source"
+            git push origin HEAD:main
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate JSON data
+        run: python scripts/validate_data.py
+
+      - name: Check JavaScript syntax
+        run: node --check src/app.js
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
