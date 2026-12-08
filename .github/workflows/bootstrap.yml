@@ -1,0 +1,93 @@
+name: Bootstrap and deploy GAI Helper
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  bootstrap-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract project archive into repository root
+        run: |
+          python - <<'PY'
+          import base64
+          import io
+          import pathlib
+          import shutil
+          import zipfile
+
+          root = pathlib.Path(".").resolve()
+          archive_parts = sorted((root / ".bootstrap").glob("part-*.b64"))
+          if not archive_parts:
+              raise SystemExit("Bootstrap archive parts were not found")
+
+          encoded = "".join(part.read_text(encoding="ascii").strip() for part in archive_parts)
+          archive = zipfile.ZipFile(io.BytesIO(base64.b64decode(encoded, validate=True)))
+          temp = pathlib.Path("/tmp/gai-helper-source")
+          if temp.exists():
+              shutil.rmtree(temp)
+          archive.extractall(temp)
+
+          source = temp / "traffic-helper-miniapp"
+          if not source.is_dir():
+              raise SystemExit("Expected traffic-helper-miniapp directory is missing")
+
+          shutil.copytree(source, root, dirs_exist_ok=True)
+          shutil.rmtree(root / ".bootstrap")
+          bootstrap_workflow = root / ".github" / "workflows" / "bootstrap.yml"
+          if bootstrap_workflow.exists():
+              bootstrap_workflow.unlink()
+          print("Project source extracted successfully")
+          PY
+
+      - name: Commit extracted source files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Add GAI Helper v0.2.0 project"
+            git push origin HEAD:main
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate JSON data
+        run: python scripts/validate_data.py
+
+      - name: Check JavaScript syntax
+        run: node --check src/app.js
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
