@@ -351,7 +351,7 @@ function toast(message) {
 }
 
 document.addEventListener('click',(event)=>{
-  const target=event.target.closest('[data-nav],[data-category],[data-filter],[data-open],[data-tool],[data-action],[data-unsave]');
+  const target=event.target.closest('[data-nav],[data-category],[data-filter],[data-open],[data-part],[data-fabula],[data-tool],[data-action],[data-unsave]');
   if (!target) return;
   if (target.dataset.nav) return go(target.dataset.nav);
   if (target.dataset.category) { state.category=state.category===target.dataset.category?'all':target.dataset.category; state.section='library'; state.query=''; return render(); }
