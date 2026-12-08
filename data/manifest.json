@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "appVersion": "0.5.0",
+  "appVersion": "0.6.0",
   "asOf": "2026-12-08",
   "lastReviewedAt": "2026-12-08",
-  "description": "ГАИ Помощник — компактная рабочая шпаргалка по КоАП РФ, ПДД и фабулам.",
+  "description": "ГАИ Помощник — светлый рабочий интерфейс по КоАП РФ, ПДД и фабулам.",
   "datasets": [
     "./catalog.json",
     "./koap/chapter-12.json",
