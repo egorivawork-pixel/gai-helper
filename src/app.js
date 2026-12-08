@@ -1,15 +1,18 @@
 import { categories, categoryById } from './data.js';
 
 let references = [];
-let appMeta = { asOf: 'неизвестно', version: '0.2.0' };
+let appMeta = { asOf: 'неизвестно', version: '0.3.0' };
 let updateItems = [];
 let dataLoadError = false;
 
 async function loadData() {
   try {
     const manifest = await fetch('./data/manifest.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('manifest'); return r.json(); });
-    appMeta = { asOf: manifest.asOf || 'неизвестно', version: manifest.appVersion || '0.2.0' };
-    const datasets = await Promise.all(manifest.datasets.map((path) => fetch(path, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(path); return r.json(); })));
+    appMeta = { asOf: manifest.asOf || 'неизвестно', version: manifest.appVersion || '0.3.0' };
+    const datasets = await Promise.all(manifest.datasets.map((path) => {
+      const dataPath = path.startsWith('./data/') ? path : `./data/${path.replace(/^\.\//, '')}`;
+      return fetch(dataPath, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(dataPath); return r.json(); });
+    }));
     const catalog = datasets.find((d) => Array.isArray(d.references));
     if (catalog) references.push(...catalog.references);
     for (const data of datasets) {
@@ -49,6 +52,19 @@ async function loadData() {
           });
         }
       }
+      if (data.article && data.article.referenceId) {
+        const detail = data.article;
+        const reference = references.find((entry) => entry.id === detail.referenceId);
+        if (reference) {
+          reference.articleDetail = detail;
+          reference.contentStatus = 'detailed-reference';
+          reference.status = 'current-detailed';
+          reference.statusLabel = 'Части и фабулы';
+          reference.subtitle = `Глава 12 · ${detail.parts.length} части · ${detail.parts.reduce((sum, part) => sum + part.fabulas.length, 0)} фабул`;
+          reference.updatedAt = `проверено ${detail.reviewedAt}`;
+          reference.searchText = `${reference.searchText || ''} ${detail.searchText || ''} ${detail.parts.map((part) => `${part.title} ${part.text} ${part.fabulas.map((item) => `${item.title} ${item.when}`).join(' ')}`).join(' ')}`;
+        }
+      }
       if (Array.isArray(data.updates)) updateItems = data.updates;
     }
   } catch (error) {
@@ -61,7 +77,7 @@ const $ = (selector) => document.querySelector(selector);
 const state = {
   section: 'home', query: '', category: 'all', selected: null, tool: null, profile: false,
   saved: readStore('gai-saved', []), history: readStore('gai-history', []), showAllCategories: false,
-  checklist: [],
+  checklist: [], articleView: 'article', selectedPartId: null, selectedFabulaId: null, fabulaValues: {},
 };
 
 function readStore(key, fallback) {
@@ -143,7 +159,7 @@ function homeScreen() {
     <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">БЫСТРЫЙ ДОСТУП</div><h2>Основные разделы</h2></div><button class="text-action" data-nav="library">Все разделы ${icon('arrow-right',15)}</button></div><div class="quick-grid">${categories.slice(0,4).map(categoryTile).join('')}</div></section>
     <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">РАБОЧИЕ ИНСТРУМЕНТЫ</div><h2>Помощники</h2></div></div><div class="tool-feature-list">${toolFeature('brain-circuit','Помощник по квалификации','Разбор обстоятельств и поиск подходящих норм','qualifier','Следующий этап')}${toolFeature('file-pen','Конструктор фабулы','Структурируйте описание только установленных фактов','fabula')}${toolFeature('calendar','Калькулятор дат','Технический расчёт календарной даты','deadline')}</div></section>
     <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">ИЗМЕНЕНИЯ ЗАКОНОДАТЕЛЬСТВА</div><h2>Ближайшее обновление</h2></div><button class="text-action" data-tool="updates">Все изменения ${icon('arrow-right',15)}</button></div><div class="recent-card" data-tool="updates"><div class="recent-icon">${icon('calendar-clock',21)}</div><div class="recent-copy"><strong>${escapeHtml(nextUpdate?.title || 'Новые изменения появятся здесь')}</strong><span>${nextUpdate ? `Вступает в силу ${escapeHtml(nextUpdate.effectiveFrom)}` : 'Пока нет будущих изменений в реестре'}</span></div>${icon('chevron-right',18)}</div></section>
-    <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">БИБЛИОТЕКА</div><h2>Основные документы</h2></div><button class="icon-text-button" data-nav="library">Открыть ${icon('chevron-right',16)}</button></div><div class="recent-card" data-open="koap"><div class="recent-icon">${icon('scale',21)}</div><div class="recent-copy"><strong>КоАП РФ</strong><span>Редакция от 04.08.2026 · действует с 03.11.2026</span></div>${icon('chevron-right',18)}</div><div class="recent-card" data-open="pdd"><div class="recent-icon">${icon('car-front',21)}</div><div class="recent-copy"><strong>ПДД РФ</strong><span>Редакция от 28.08.2026 · будущие изменения отдельно</span></div>${icon('chevron-right',18)}</div>${sourceNote(dataLoadError ? 'Не удалось загрузить JSON-реестр. Проверьте подключение и доступность файлов в папке data.' : `Реестр обновлён ${appMeta.asOf}. В приложении пока доступны реквизиты и поисковые указатели; полный текст открывается в источнике.`)}</section>
+    <section class="section-block"><div class="section-title-row"><div><div class="eyebrow">БИБЛИОТЕКА</div><h2>Основные документы</h2></div><button class="icon-text-button" data-nav="library">Открыть ${icon('chevron-right',16)}</button></div><div class="recent-card" data-open="koap"><div class="recent-icon">${icon('scale',21)}</div><div class="recent-copy"><strong>КоАП РФ</strong><span>Редакция от 04.08.2026 · действует с 03.11.2026</span></div>${icon('chevron-right',18)}</div><div class="recent-card" data-open="pdd"><div class="recent-icon">${icon('car-front',21)}</div><div class="recent-copy"><strong>ПДД РФ</strong><span>Редакция от 28.08.2026 · будущие изменения отдельно</span></div>${icon('chevron-right',18)}</div>${sourceNote(dataLoadError ? 'Не удалось загрузить JSON-реестр. Проверьте подключение и доступность файлов в папке data.' : `Реестр обновлён ${appMeta.asOf}. В каталоге есть справочные указатели и подробные карточки отдельных статей; редакцию сверяй по источникам.`)}</section>
   </div>`;
 }
 function searchScreen() {
@@ -153,6 +169,101 @@ function searchScreen() {
 function libraryScreen() {
   const items = getFiltered();
   return `<div class="screen-stack">${heading('СПРАВОЧНЫЕ МАТЕРИАЛЫ','База знаний','Нормативные документы, стандарты и практические памятки.')}<div class="library-category-grid">${(state.showAllCategories?categories:categories.slice(0,4)).map(categoryTile).join('')}</div><button class="show-more" data-action="toggle-categories">${state.showAllCategories?'Свернуть разделы':'Показать все разделы'} ${icon('arrow-down',15)}</button><div class="section-title-row compact"><div><div class="eyebrow">КАТАЛОГ</div><h2>${state.category==='all'?'Все материалы':categoryById(state.category)?.title||'Все материалы'}</h2></div><span class="count-pill">${items.length}</span></div>${items.length?`<div class="document-list">${items.map(x=>referenceRow(x)).join('')}</div>`:`<div class="empty-state"><span>${icon('file-text',25)}</span><strong>Нет материалов в разделе</strong><p>Данные будут добавлены после проверки источников.</p></div>`}${sourceNote('Карточки содержат реквизиты, поисковые указатели и ссылки. Перед применением проверяйте действующую редакцию и дату вступления нормы в силу.')}</div>`;
+}
+function articlePartById(item, partId) { return item.articleDetail?.parts.find((part) => part.id === partId); }
+function articleFabulaById(part, fabulaId) { return part?.fabulas.find((fabula) => fabula.id === fabulaId); }
+function selectedFabulaText(fabula) {
+  const values = state.fabulaValues[fabula.id] || {};
+  return fabula.template.replace(/\{\{([a-zA-Z0-9_-]+)\}\}/g, (_, key) => {
+    const value = String(values[key] || '').trim();
+    if (value) return value;
+    const field = fabula.fields.find((item) => item.id === key);
+    return `[${field?.label || key}]`;
+  }).trim();
+}
+function renderArticleSources(sources = []) {
+  return sources.map((source) => `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} ${icon('external-link',14)}</a>`).join('');
+}
+function renderArticleDetail(item) {
+  const article = item.articleDetail;
+  const isSaved = state.saved.includes(item.id);
+  const totalFabulas = article.parts.reduce((sum, part) => sum + part.fabulas.length, 0);
+  const parts = article.parts.map((part) => `
+    <button class="law-part-card" data-part="${escapeHtml(part.id)}">
+      <div class="law-part-head"><span>ЧАСТЬ ${escapeHtml(part.number)}</span><b>${part.fabulas.length} ${part.fabulas.length===1?'фабула':part.fabulas.length<5?'фабулы':'фабул'}</b></div>
+      <strong>${escapeHtml(part.title)}</strong>
+      <p>${escapeHtml(part.text)}</p>
+      <div class="law-sanction"><span>САНКЦИЯ</span><b>${escapeHtml(part.sanction)}</b></div>
+      <div class="law-part-open">Открыть часть и фабулы ${icon('chevron-right',16)}</div>
+    </button>`).join('');
+  const notes = article.generalNotes.map((note) => `<article class="law-note"><strong>${escapeHtml(note.title)}</strong><p>${escapeHtml(note.text)}</p></article>`).join('');
+  return `<div class="screen-stack detail-screen law-screen">
+    <button class="back-link" data-action="back">${icon('arrow-left',17)} К главе 12 КоАП РФ</button>
+    <div class="detail-topline"><span class="eyebrow">КОАП РФ · ГЛАВА 12</span><span class="data-status"><i></i>ПОДРОБНАЯ КАРТОЧКА</span></div>
+    <h1 class="detail-title">Статья ${escapeHtml(article.number)}. ${escapeHtml(article.title)}</h1>
+    <p class="detail-subtitle">${escapeHtml(article.summary)}</p>
+    <div class="detail-actions">
+      <button class="action-button ${isSaved?'saved':''}" data-action="save-selected">${icon(isSaved?'bookmark-check':'bookmark',17)} ${isSaved?'В избранном':'В избранное'}</button>
+      <button class="action-button" data-action="copy-source">${icon('copy',17)} Скопировать реквизиты</button>
+    </div>
+    <div class="law-edition"><div><span>РЕДАКЦИЯ</span><b>${escapeHtml(article.edition)}</b></div><div><span>ПРОВЕРЕНО</span><b>${escapeHtml(article.reviewedAt)}</b></div></div>
+    <div class="detail-warning">${icon('info',18)}<div><strong>Справочная карточка с фабулами</strong><span>Текст частей и санкции приведены по указанной редакции. Фабулы — редактируемые шаблоны, а не готовые выводы о виновности. Заполняй только подтверждённые обстоятельства и сверяй норму на дату события.</span></div></div>
+    <section class="detail-section"><div class="section-title-row"><div><div class="eyebrow">СТРУКТУРА СТАТЬИ</div><h2>Выбери часть</h2></div><span class="count-pill">4 части · ${totalFabulas} фабул</span></div><div class="law-parts">${parts}</div></section>
+    <section class="detail-section"><div class="eyebrow">ВАЖНЫЕ ПРАВИЛА ПРИМЕНЕНИЯ</div><div class="law-notes">${notes}</div></section>
+    <section class="detail-section source-block"><div class="eyebrow">ИСТОЧНИКИ И НОРМАТИВНЫЕ ССЫЛКИ</div>${renderArticleSources(article.sources)}<small>Срез реестра: ${escapeHtml(appMeta.asOf)}. Перед использованием проверь официальную публикацию и редакцию на дату события.</small></section>
+  </div>`;
+}
+function renderArticlePart(item) {
+  const article = item.articleDetail;
+  const part = articlePartById(item, state.selectedPartId);
+  if (!part) { state.articleView='article'; return renderArticleDetail(item); }
+  const fabulas = part.fabulas.map((fabula) => `
+    <button class="law-fabula-row" data-fabula="${escapeHtml(fabula.id)}">
+      <span class="law-fabula-number">${icon('file-pen-line',18)}</span>
+      <span><strong>${escapeHtml(fabula.title)}</strong><small>${escapeHtml(fabula.when)}</small></span>
+      ${icon('chevron-right',17)}
+    </button>`).join('');
+  const establish = part.establish.map((line) => `<li>${escapeHtml(line)}</li>`).join('');
+  const cautions = part.cautions.map((note) => `<article class="law-note"><strong>${escapeHtml(note.title)}</strong><p>${escapeHtml(note.text)}</p></article>`).join('');
+  const related = part.relatedNorms.map((norm) => `<a href="${escapeHtml(norm.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(norm.title)}</b><span>${escapeHtml(norm.note)}</span>${icon('external-link',14)}</a>`).join('');
+  return `<div class="screen-stack detail-screen law-screen">
+    <button class="back-link" data-action="back">${icon('arrow-left',17)} К статье ${escapeHtml(article.number)}</button>
+    <div class="detail-topline"><span class="eyebrow">СТАТЬЯ ${escapeHtml(article.number)}</span><span class="count-pill">ЧАСТЬ ${escapeHtml(part.number)}</span></div>
+    <h1 class="detail-title">${escapeHtml(part.title)}</h1>
+    <div class="law-text-block"><span>ДИСПОЗИЦИЯ</span><p>${escapeHtml(part.text)}</p></div>
+    <div class="law-sanction law-sanction-large"><span>САНКЦИЯ</span><b>${escapeHtml(part.sanction)}</b><p>${escapeHtml(part.sanctionNote)}</p><div class="law-discount">${escapeHtml(part.discount)}</div></div>
+    <section class="detail-section"><div class="eyebrow">ЧТО НЕОБХОДИМО УСТАНОВИТЬ</div><p>${escapeHtml(part.overview)}</p><ul class="law-bullet-list">${establish}</ul></section>
+    <section class="detail-section"><div class="section-title-row"><div><div class="eyebrow">ШАБЛОНЫ ОПИСАНИЯ</div><h2>Фабулы части ${escapeHtml(part.number)}</h2></div><span class="count-pill">${part.fabulas.length}</span></div><div class="law-fabula-list">${fabulas}</div></section>
+    <section class="detail-section"><div class="eyebrow">ВАЖНО УЧЕСТЬ</div><div class="law-notes">${cautions}</div></section>
+    <section class="detail-section"><div class="eyebrow">СВЯЗАННЫЕ НОРМЫ</div><div class="law-related-list">${related}</div></section>
+  </div>`;
+}
+function renderArticleFabula(item) {
+  const article = item.articleDetail;
+  const part = articlePartById(item, state.selectedPartId);
+  const fabula = articleFabulaById(part, state.selectedFabulaId);
+  if (!part || !fabula) { state.articleView='part'; return renderArticlePart(item); }
+  const values = state.fabulaValues[fabula.id] || {};
+  const fields = fabula.fields.map((field) => {
+    const value = values[field.id] || '';
+    const control = field.multiline
+      ? `<textarea rows="3" data-fabula-field="${escapeHtml(field.id)}" placeholder="${escapeHtml(field.placeholder)}">${escapeHtml(value)}</textarea>`
+      : `<input data-fabula-field="${escapeHtml(field.id)}" value="${escapeHtml(value)}" placeholder="${escapeHtml(field.placeholder)}" autocomplete="off">`;
+    return `<label class="form-field"><span>${escapeHtml(field.label)}</span>${control}</label>`;
+  }).join('');
+  const notes = fabula.notes.map((note) => `<div class="law-fabula-note">${icon('info',15)}<span>${escapeHtml(note)}</span></div>`).join('');
+  const hasValues = Object.values(values).some((value) => String(value).trim());
+  return `<div class="screen-stack detail-screen law-screen">
+    <button class="back-link" data-action="back">${icon('arrow-left',17)} К части ${escapeHtml(part.number)}</button>
+    <div class="detail-topline"><span class="eyebrow">СТАТЬЯ ${escapeHtml(article.number)} · ЧАСТЬ ${escapeHtml(part.number)}</span><span class="data-status"><i></i>ШАБЛОН</span></div>
+    <h1 class="detail-title">${escapeHtml(fabula.title)}</h1>
+    <p class="detail-subtitle">${escapeHtml(fabula.when)}</p>
+    <div class="detail-warning">${icon('info',18)}<div><strong>Заполняй только подтверждённые сведения</strong><span>Не добавляй обстоятельства по предположению. Если факт не установлен, оставь поле пустым и проверь, нужен ли он для описания.</span></div></div>
+    <section class="detail-section"><div class="eyebrow">ДАННЫЕ ДЛЯ ФАБУЛЫ</div><div class="form-card law-fabula-form">${fields}</div></section>
+    ${notes ? `<section class="detail-section"><div class="eyebrow">МЕТОДИЧЕСКИЕ ЗАМЕЧАНИЯ</div>${notes}</section>` : ''}
+    <section class="detail-section"><div class="generated-card law-generated"><div class="generated-head"><div><div class="eyebrow">ПРЕДПРОСМОТР</div><strong>Текст фабулы</strong></div><span class="draft-badge">Черновик</span></div><pre id="selected-fabula-preview">${escapeHtml(selectedFabulaText(fabula))}</pre><button class="primary-button full" id="copy-selected-fabula" ${hasValues?'':'disabled'}>${icon('copy',17)} Скопировать фабулу</button></div></section>
+    <div class="legal-note">Текст сформирован из введённых тобой данных и заранее подготовленного шаблона. Он не подтверждает наличие состава правонарушения и не заменяет проверку доказательств, редакции нормы и полномочий составителя.</div>
+  </div>`;
 }
 function documentScreen(item) {
   const cat = categoryById(item.category);
@@ -202,7 +313,7 @@ function updatesTool() {
 function renderTool() { return state.tool==='fabula'?fabulaTool():state.tool==='deadline'?deadlineTool():state.tool==='checklist'?checklistTool():state.tool==='updates'?updatesTool():qualifierTool(); }
 function render() {
   const root = $('#root');
-  let content = state.selected ? documentScreen(state.selected) : state.tool ? renderTool() : state.profile ? profileScreen() : state.section==='home' ? homeScreen() : state.section==='search' ? searchScreen() : state.section==='library' ? libraryScreen() : state.section==='tools' ? toolsScreen() : savedScreen();
+  let content = state.selected ? (state.selected.articleDetail ? (state.articleView==='fabula' ? renderArticleFabula(state.selected) : state.articleView==='part' ? renderArticlePart(state.selected) : renderArticleDetail(state.selected)) : documentScreen(state.selected)) : state.tool ? renderTool() : state.profile ? profileScreen() : state.section==='home' ? homeScreen() : state.section==='search' ? searchScreen() : state.section==='library' ? libraryScreen() : state.section==='tools' ? toolsScreen() : savedScreen();
   root.innerHTML = `<div class="app-shell">${topbar()}<main class="main-content">${content}</main>${!state.selected&&!state.tool&&!state.profile?nav():''}<div class="data-ribbon"><span class="demo-dot"></span> РЕЕСТР · ${escapeHtml(appMeta.asOf)}</div></div>`;
   bindBackButton();
 }
@@ -212,10 +323,16 @@ function bindBackButton() {
   const visible = !!(state.selected || state.tool || state.profile);
   if (visible) back.show(); else back.hide();
 }
-function back() { state.selected=null; state.tool=null; state.profile=false; render(); }
+function back() {
+  if (state.selected?.articleDetail) {
+    if (state.articleView==='fabula') { state.articleView='part'; state.selectedFabulaId=null; render(); return; }
+    if (state.articleView==='part') { state.articleView='article'; state.selectedPartId=null; state.selectedFabulaId=null; render(); return; }
+  }
+  state.selected=null; state.tool=null; state.profile=false; state.articleView='article'; state.selectedPartId=null; state.selectedFabulaId=null; render();
+}
 function openItem(id) {
   const item = references.find((x)=>x.id===id); if (!item) return;
-  state.selected=item; state.history=[id,...state.history.filter((x)=>x!==id)].slice(0,8); saveStore(); haptic(); render();
+  state.selected=item; state.articleView='article'; state.selectedPartId=null; state.selectedFabulaId=null; state.fabulaValues={}; state.history=[id,...state.history.filter((x)=>x!==id)].slice(0,8); saveStore(); haptic(); render();
 }
 function toggleSave(id) { state.saved=state.saved.includes(id)?state.saved.filter(x=>x!==id):[id,...state.saved]; saveStore(); render(); }
 function go(section) { state.section=section; state.selected=null; state.tool=null; state.profile=false; state.query=''; state.category='all'; render(); haptic(); }
@@ -240,6 +357,8 @@ document.addEventListener('click',(event)=>{
   if (target.dataset.category) { state.category=state.category===target.dataset.category?'all':target.dataset.category; state.section='library'; state.query=''; return render(); }
   if (target.dataset.filter) { state.category=target.dataset.filter; return render(); }
   if (target.dataset.open) return openItem(target.dataset.open);
+  if (target.dataset.part) { state.articleView='part'; state.selectedPartId=target.dataset.part; state.selectedFabulaId=null; render(); haptic(); return; }
+  if (target.dataset.fabula) { state.articleView='fabula'; state.selectedFabulaId=target.dataset.fabula; render(); haptic(); return; }
   if (target.dataset.tool) return openTool(target.dataset.tool);
   if (target.dataset.unsave) return toggleSave(target.dataset.unsave);
   const action=target.dataset.action;
@@ -256,6 +375,17 @@ document.addEventListener('click',(event)=>{
 document.addEventListener('input',(event)=>{
   if (event.target.id==='global-search') { const pos=event.target.selectionStart; state.query=event.target.value; if(state.section==='home') state.section='search'; render(); const input=$('#global-search'); input?.focus(); input?.setSelectionRange(pos,pos); }
   if (event.target.id?.startsWith('f-')) updateFabula();
+  if (event.target.matches('[data-fabula-field]') && state.selected?.articleDetail) {
+    const part = articlePartById(state.selected, state.selectedPartId);
+    const fabula = articleFabulaById(part, state.selectedFabulaId);
+    if (fabula) {
+      state.fabulaValues[fabula.id] = { ...(state.fabulaValues[fabula.id] || {}), [event.target.dataset.fabulaField]: event.target.value };
+      const preview = $('#selected-fabula-preview');
+      if (preview) preview.textContent = selectedFabulaText(fabula);
+      const copyButton = $('#copy-selected-fabula');
+      if (copyButton) copyButton.disabled = !Object.values(state.fabulaValues[fabula.id]).some((value) => String(value).trim());
+    }
+  }
 });
 document.addEventListener('change',(event)=>{
   if (event.target.matches('[data-check]')) {
@@ -268,6 +398,11 @@ document.addEventListener('change',(event)=>{
   }
 });
 document.addEventListener('click',(event)=>{
+  if (event.target.closest('#copy-selected-fabula')) {
+    const part = state.selected?.articleDetail ? articlePartById(state.selected, state.selectedPartId) : null;
+    const fabula = articleFabulaById(part, state.selectedFabulaId);
+    if (fabula) copyText(selectedFabulaText(fabula));
+  }
   if (event.target.closest('#copy-fabula')) { const text=$('#fabula-output')?.textContent||''; if(text && !text.startsWith('Заполните поля')) copyText(text); }
   if (event.target.closest('#calculate-date')) {
     const start=$('#deadline-start')?.value; const days=Number($('#deadline-days')?.value);
