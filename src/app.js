@@ -1,14 +1,14 @@
 import { categories, categoryById } from './data.js';
 
 let references = [];
-let appMeta = { asOf: 'неизвестно', version: '0.3.0' };
+let appMeta = { asOf: 'неизвестно', version: '0.4.0' };
 let updateItems = [];
 let dataLoadError = false;
 
 async function loadData() {
   try {
     const manifest = await fetch('./data/manifest.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('manifest'); return r.json(); });
-    appMeta = { asOf: manifest.asOf || 'неизвестно', version: manifest.appVersion || '0.3.0' };
+    appMeta = { asOf: manifest.asOf || 'неизвестно', version: manifest.appVersion || '0.4.0' };
     const datasets = await Promise.all(manifest.datasets.map((path) => {
       const dataPath = path.startsWith('./data/') ? path : `./data/${path.replace(/^\.\//, '')}`;
       return fetch(dataPath, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(dataPath); return r.json(); });
@@ -252,6 +252,7 @@ function renderArticleFabula(item) {
     return `<label class="form-field"><span>${escapeHtml(field.label)}</span>${control}</label>`;
   }).join('');
   const notes = fabula.notes.map((note) => `<div class="law-fabula-note">${icon('info',15)}<span>${escapeHtml(note)}</span></div>`).join('');
+  const legalBasis = (fabula.legalBasis || []).map((item) => `<article class="law-basis-item"><div class="law-basis-head"><span>${escapeHtml(item.kind)}</span><strong>${escapeHtml(item.reference)}</strong></div><p>${escapeHtml(item.description)}</p><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Открыть нормативный источник ${icon('external-link',13)}</a></article>`).join('');
   const hasValues = Object.values(values).some((value) => String(value).trim());
   return `<div class="screen-stack detail-screen law-screen">
     <button class="back-link" data-action="back">${icon('arrow-left',17)} К части ${escapeHtml(part.number)}</button>
@@ -259,6 +260,7 @@ function renderArticleFabula(item) {
     <h1 class="detail-title">${escapeHtml(fabula.title)}</h1>
     <p class="detail-subtitle">${escapeHtml(fabula.when)}</p>
     <div class="detail-warning">${icon('info',18)}<div><strong>Заполняй только подтверждённые сведения</strong><span>Не добавляй обстоятельства по предположению. Если факт не установлен, оставь поле пустым и проверь, нужен ли он для описания.</span></div></div>
+    ${legalBasis ? `<section class="detail-section"><div class="eyebrow">ЧТО УКАЗАТЬ КАК НАРУШЕННОЕ ТРЕБОВАНИЕ</div><div class="law-basis-list">${legalBasis}</div></section>` : ''}
     <section class="detail-section"><div class="eyebrow">ДАННЫЕ ДЛЯ ФАБУЛЫ</div><div class="form-card law-fabula-form">${fields}</div></section>
     ${notes ? `<section class="detail-section"><div class="eyebrow">МЕТОДИЧЕСКИЕ ЗАМЕЧАНИЯ</div>${notes}</section>` : ''}
     <section class="detail-section"><div class="generated-card law-generated"><div class="generated-head"><div><div class="eyebrow">ПРЕДПРОСМОТР</div><strong>Текст фабулы</strong></div><span class="draft-badge">Черновик</span></div><pre id="selected-fabula-preview">${escapeHtml(selectedFabulaText(fabula))}</pre><button class="primary-button full" id="copy-selected-fabula" ${hasValues?'':'disabled'}>${icon('copy',17)} Скопировать фабулу</button></div></section>
